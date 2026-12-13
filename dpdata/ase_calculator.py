@@ -38,7 +38,7 @@ class DPDataCalculator(Calculator):
     def calculate(
         self,
         atoms: Atoms | None = None,
-        properties: list[str] = ["energy", "forces"],
+        properties: list[str] | None = None,
         system_changes: list[str] = all_changes,
     ):
         """Run calculation with a driver.
@@ -47,9 +47,8 @@ class DPDataCalculator(Calculator):
         ----------
         atoms : Optional[Atoms], optional
             atoms object to run the calculation on, by default None
-        properties : List[str], optional
-            unused, only for function signature compatibility,
-            by default ["energy", "forces"]
+        properties : list[str] or None, optional
+            Requested properties. Stress is computed only when requested.
         system_changes : List[str], optional
             unused, only for function signature compatibility, by default all_changes
         """
@@ -68,7 +67,7 @@ class DPDataCalculator(Calculator):
             self.results["virial"] = data["virials"][0].reshape(3, 3)
 
         # convert virial into stress for lattice relaxation
-        if "stress" in properties:
+        if properties is not None and "stress" in properties:
             if sum(atoms.get_pbc()) > 0:
                 # the usual convention (tensile stress is positive)
                 # stress = -virial / volume

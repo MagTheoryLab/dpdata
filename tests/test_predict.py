@@ -7,7 +7,7 @@ from comp_sys import CompLabeledSys, IsPBC
 from context import dpdata
 
 try:
-    import ase  # noqa: F401
+    import ase
 except ModuleNotFoundError:
     skip_ase = True
 else:
@@ -92,6 +92,16 @@ class TestHybridDriver(unittest.TestCase, CompLabeledSys):
 
 @unittest.skipIf(skip_ase, "skip ase related test. install ase to fix")
 class TestASEDriver(unittest.TestCase, CompLabeledSys, IsPBC):
+    def test_optional_properties(self):
+        atoms = ase.Atoms("H", cell=np.eye(3), pbc=True)
+        calc = OneDriver().ase_calculator
+        calc.calculate(atoms, properties=None)
+        self.assertEqual(calc.results["energy"], 1.0)
+        np.testing.assert_array_equal(calc.results["forces"], np.ones((1, 3)))
+        self.assertNotIn("stress", calc.results)
+        calc.calculate(atoms, properties=["stress"])
+        np.testing.assert_array_equal(calc.results["stress"], -np.ones(6))
+
     def setUp(self):
         ori_sys = dpdata.LabeledSystem(
             "poscars/deepmd.h2o.md", fmt="deepmd/raw", type_map=["O", "H"]
