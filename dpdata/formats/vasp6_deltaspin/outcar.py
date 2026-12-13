@@ -6,7 +6,7 @@ and prints, once per ionic step,
 * ``DeltaSpin final status`` with the SCF and moment constraint convergence,
 * ``DeltaSpin final constrained observables`` with the moment of every atom
   (only constrained atoms in older OUTCARs), and
-* ``Magnetic force (eV/uB)`` with the magnetic force of every atom.
+* ``Atomic Magnetic Forces (eV/uB)`` (formerly ``Magnetic force (eV/uB)``).
 
 The ``cx cy cz`` columns mark the constrained components. An atom with
 mask ``0 0 0`` can carry a finite local moment and has zero constraint force.
@@ -25,7 +25,7 @@ from dpdata.formats.vasp.outcar import get_frames as _get_vasp_frames
 _MOMENT_HEADER = ("ion", "elem", "cx", "cy", "cz", "Mx", "My", "Mz")
 _FORCE_HEADER = ("ion", "elem", "cx", "cy", "cz", "MFx", "MFy", "MFz")
 _OBSERVABLES_TITLE = "DeltaSpin final constrained observables"
-_FORCE_TITLE = "Magnetic force (eV/uB)"
+_FORCE_TITLES = ("Atomic Magnetic Forces (eV/uB)", "Magnetic force (eV/uB)")
 _ALL_ION_MOMENTS = "Moments below list all ions in POSCAR order."
 _STATUS_TITLE = "DeltaSpin final status"
 _VIRIAL_TITLE = "Virial tensor (eV/cell)"
@@ -177,11 +177,16 @@ def parse_deltaspin_block(lines):
         moments[ion] = tuple(_to_float(value) for value in fields[5:8])
 
     force_title = next(
-        (idx for idx, line in enumerate(lines) if _FORCE_TITLE in line), None
+        (
+            idx
+            for idx in range(moment_header + 1, len(lines))
+            if lines[idx].strip() in _FORCE_TITLES
+        ),
+        None,
     )
     if force_title is None:
         raise ValueError(
-            f"the OUTCAR has no '{_FORCE_TITLE}' table for the DeltaSpin "
+            f"the OUTCAR has no '{_FORCE_TITLES[0]}' table for the DeltaSpin "
             "observables it reports"
         )
     force_header = _find_header(lines, _FORCE_HEADER, force_title)
@@ -265,6 +270,11 @@ def get_frames(fname, begin=0, step=1, convergence_check=True):
     full_virials = []
 
     def _observe(step_index, block):
+        if any("DeltaSpin-style unconstrained observables" in line for line in block):
+            raise ValueError(
+                "unconstrained spin projections have no DeltaSpin magnetic force "
+                "labels; use vasp/outcar for structural labels"
+            )
         steps.append(parse_deltaspin_block(block))
         full_virials.append(_parse_virial(block))
 

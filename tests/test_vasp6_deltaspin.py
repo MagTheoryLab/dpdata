@@ -184,6 +184,50 @@ class TestVasp6DeltaSpinConvergence(unittest.TestCase):
 
 
 class TestVasp6DeltaSpinTableFormat(unittest.TestCase):
+    def test_atomic_tables_preserve_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = patched_outcar(
+                directory,
+                [
+                    ("VASP PROCAR LORBIT=11 Projector Spin Moment (uB)", "Moment definition: PAW projector"),
+                    (
+                        " Moments below list constrained atoms; omitted atoms may have induced moments.\n",
+                        ALL_ION_PREAMBLE,
+                    ),
+                    (
+                        MOMENT_HEADER,
+                        " Atomic Spin Moments (uB)\n" + MOMENT_HEADER,
+                    ),
+                    ("Magnetic force (eV/uB)", "Atomic Magnetic Forces (eV/uB)"),
+                ],
+            )
+            old = dpdata.LabeledSystem(OUTCAR, fmt="vasp6_deltaspin/outcar")
+            new = dpdata.LabeledSystem(path, fmt="vasp6_deltaspin/outcar")
+            for name in ("spins", "force_mags", "energies", "forces", "virials"):
+                np.testing.assert_array_equal(new[name], old[name])
+
+    def test_unconstrained_output_is_not_a_force_label(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = patched_outcar(
+                directory,
+                [
+                    (
+                        "DeltaSpin final constrained observables",
+                        "DeltaSpin-style unconstrained observables",
+                    ),
+                    (
+                        "VASP PROCAR LORBIT=11 Projector Spin Moment (uB)",
+                        "Atomic Spin Moments (uB)",
+                    ),
+                    ("Magnetic force (eV/uB)", "Atomic Magnetic Forces (eV/uB)"),
+                ],
+            )
+            for check in (True, False):
+                with self.assertRaisesRegex(ValueError, "unconstrained spin projections"):
+                    dpdata.LabeledSystem(
+                        path, fmt="vasp6_deltaspin/outcar", convergence_check=check
+                    )
+
     def test_older_table_header_is_rejected(self):
         """Only the current ``elem cx cy cz`` table layout is supported."""
         old_header = (
